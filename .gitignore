@@ -1,0 +1,20 @@
+# --- Global build artifacts ---
+target/
+project/target/
+project/project/
+
+# --- IDE and Build Tools ---
+.bsp/
+.bloop/
+.metals/
+.idea/
+*.iml
+
+# --- Auto-generated test outputs ---
+**/test-output/
+**/test-reports/
+**/test-results/
+
+# --- OS files ---
+.DS_Store
+Thumbs.db
