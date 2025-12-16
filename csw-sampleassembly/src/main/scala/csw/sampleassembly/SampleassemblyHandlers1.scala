@@ -1,5 +1,9 @@
 package csw.sampleassembly
 
+import csw.alarm.client.AlarmServiceFactory
+import csw.alarm.models.AlarmSeverity.Okay
+import csw.alarm.models.Key.AlarmKey
+import scala.util.{Success, Failure}
 import csw.command.api.scaladsl.CommandService
 import csw.command.client.CommandServiceFactory
 import csw.command.client.messages.TopLevelActorMessage
@@ -18,10 +22,13 @@ import csw.location.api.models.{LocationRemoved, LocationUpdated, PekkoLocation,
 import csw.params.core.generics.KeyType
 import csw.params.events.*
 import csw.prefix.models.Prefix
+import csw.prefix.models.Subsystem.WFOS
+import org.apache.pekko.Done
+import org.apache.pekko.actor.typed.ActorSystem
 import org.apache.pekko.util.Timeout
 
 import scala.concurrent.duration.DurationInt
-import scala.concurrent.{Await, ExecutionContextExecutor}
+import scala.concurrent.{Await, ExecutionContextExecutor, Future}
 
 class SampleassemblyHandlers1(ctx: ActorContext[TopLevelActorMessage], cswCtx: CswContext)
     extends ComponentHandlers(ctx, cswCtx) {
@@ -29,8 +36,16 @@ class SampleassemblyHandlers1(ctx: ActorContext[TopLevelActorMessage], cswCtx: C
   private val prefix: Prefix = cswCtx.componentInfo.prefix
   import cswCtx._
 
-  private val ec: ExecutionContextExecutor = ctx.executionContext
-  implicit val timeout: Timeout            = Timeout(10.seconds)
+  implicit val ec: ExecutionContextExecutor = ctx.executionContext
+  implicit val timeout: Timeout             = Timeout(10.seconds)
+
+//THIS below LINE IS REQUIRED FOR alarm service
+  implicit val system: ActorSystem[?] = ctx.system
+  // creating cliant alaram using host and port
+  private val clientAPI1 = new AlarmServiceFactory().makeClientApi("localhost", 5225)
+  // create alarm client using location service
+  private val clientAPI2 = new AlarmServiceFactory().makeClientApi(locationService)
+  val alarmKey           = AlarmKey(prefix, "temphigh")
 
   private val log = loggerFactory.getLogger
   // subscribe
@@ -49,10 +64,28 @@ class SampleassemblyHandlers1(ctx: ActorContext[TopLevelActorMessage], cswCtx: C
         e.eventKey match {
           case `counterEventKey` =>
             val counter = e(hcdCounterKey).head
+            counter match {
+              case 101 =>
+                val resultF: Future[Done] = clientAPI1.setSeverity(alarmKey, Okay)
+                resultF.onComplete {
+                  case Success(_) =>
+                    println(s"---------------------Severity for alarm in counterEventkey ${alarmKey.name} set to ")
+                  case Failure(ex) =>
+                    println(s"------------------------Error setting severity for alarm  in counterevent key ${alarmKey.name}: ")
+                }
+            }
             log.info(s" akshay printing Counter = $counter")
           case `streamcounterEventKey` =>
             val counter11 = e(streamhcdCounterKey).head
-            log.info(s" akshay printing stream of  Counter = $counter11")
+            counter11 match {
+              case 101 =>
+                val resultF: Future[Done] = clientAPI1.setSeverity(alarmKey, Okay)
+                resultF.onComplete {
+                  case Success(_)  => println(s"---------------------Severity for alarm ${alarmKey.name} set to ")
+                  case Failure(ex) => println(s"------------------------Error setting severity for alarm ${alarmKey.name}: ")
+                }
+            }
+            log.info(s" akshay g using alaram service  printing stream of  Counter = $counter11")
           case _ => log.warn("Unexpected event received.")
         }
       case _: ObserveEvent => log.warn("Unexpected ObserveEvent received.") // not expected
@@ -73,7 +106,7 @@ class SampleassemblyHandlers1(ctx: ActorContext[TopLevelActorMessage], cswCtx: C
   private var hcdcommandService: Option[CommandService] = None
   override def initialize(): Unit = {
     log.info("new assemblycomponent1 initilizing  by ak47.....")
-    // maybeEventSubscription = Some(streamsubscribeToHcd())
+    maybeEventSubscription = Some(streamsubscribeToHcd())
 
   }
 
