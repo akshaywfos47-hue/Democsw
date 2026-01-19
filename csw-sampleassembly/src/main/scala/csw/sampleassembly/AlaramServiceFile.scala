@@ -2,7 +2,7 @@ package csw.sampleassembly
 
 import scala.util.{Failure, Success}
 import com.typesafe.config.ConfigFactory
-import csw.alarm.api.scaladsl.AlarmService
+import csw.alarm.api.scaladsl.{AlarmService, AlarmSubscription}
 import csw.alarm.client.AlarmServiceFactory
 import csw.alarm.models.AlarmSeverity.{Critical, Okay, Warning}
 import csw.alarm.models.{AlarmHealth, AlarmSeverity, FullAlarmSeverity}
@@ -11,7 +11,7 @@ import csw.location.api.scaladsl.LocationService
 import csw.prefix.models.Prefix
 import csw.prefix.models.Subsystem.CSW
 import org.apache.pekko.Done
-import org.apache.pekko.actor.typed.ActorSystem
+import org.apache.pekko.actor.typed.{ActorSystem, Behavior}
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
 
 import scala.concurrent.{ExecutionContextExecutor, Future}
@@ -38,13 +38,25 @@ class AlaramServiceFile(locationService: LocationService) {
   }
 //setting severity of 2nd alaram
   def setSeverity() = {
-    val resultF: Future[Done] = adminAPI.setSeverity(motorAlarmKey1, Warning)
+    val resultF: Future[Done] = adminAPI.setSeverity(motorAlarmKey, Okay)
     resultF.onComplete {
       case Success(_) =>
-        println(s"---------------------Severity for alarm in counterEventkey ${motorAlarmKey1.name} set to CRITICAL ")
+        println(s"-- setting second alaram to Severity for alarm in counterEventkey ${motorAlarmKey.name} set to warning ")
       case Failure(ex) =>
         println(
-          s"------------------------Error setting severity for alarm  in counterevent key ${motorAlarmKey1.name}: "
+          s"------------------------Error setting severity for alarm  in counterevent key ${motorAlarmKey.name}: "
+        )
+    }
+  }
+
+  def setSeverity1() = {
+    val resultF: Future[Done] = adminAPI.setSeverity(motorAlarmKey, Warning)
+    resultF.onComplete {
+      case Success(_) =>
+        println(s"-- setting second alaram to Severity for alarm in counterEventkey ${motorAlarmKey.name} set to warning ")
+      case Failure(ex) =>
+        println(
+          s"------------------------Error setting severity for alarm  in counterevent key ${motorAlarmKey.name}: "
         )
     }
   }
@@ -106,8 +118,8 @@ class AlaramServiceFile(locationService: LocationService) {
 
     severityF.onComplete {
       case Success(severity) =>
-        println(s"Severity name  = ${severity.name}")
-        println(s"Severity level = ${severity.level}")
+        println(s"current Severity name  = ${severity.name}")
+        println(s"current Severity level = ${severity.level}")
 
       case Failure(exception) =>
         println(s"Error getting severity: ${exception.getMessage}")
@@ -146,6 +158,29 @@ class AlaramServiceFile(locationService: LocationService) {
     adminAPI.subscribeAggregatedSeverityCallback(
       ComponentKey(Prefix(CSW, "sampleAssembly2")),
       severity => println(s"Updated severity when aggreated severity changed severity is = $severity")
+    )
+  }
+// subscribeAggregatedSeverityActorRef this alaram api when severity of the substem/alaram/component changes then this behavior will
+//execute using the actorref passed in the api
+  def severityBehavior(): Behavior[FullAlarmSeverity] =
+    Behaviors.receive { (ctx, severity) =>
+      ctx.log.info(s"Aggregated severity changed to: ${severity.name}")
+      Behaviors.same
+    }
+// alaram api
+  def subscribeAggregatedSeverityActorRefence() = {
+
+    val severityActorRef: ActorSystem[FullAlarmSeverity] = ActorSystem(severityBehavior(), "fullSeverityActor")
+
+    adminAPI.subscribeAggregatedSeverityActorRef(ComponentKey(Prefix(CSW, "sampleAssembly2")), severityActorRef)
+  }
+
+  def subscribeAggregatedHealthCallbackfunction() = {
+    val alarmSubscription3: AlarmSubscription = adminAPI.subscribeAggregatedHealthCallback(
+      ComponentKey(Prefix(CSW, "sampleAssembly2")),
+      aggregatedHealth => {
+        println("subscribeAggregatedHealthCallbackfunction executing ")
+      }
     )
   }
 

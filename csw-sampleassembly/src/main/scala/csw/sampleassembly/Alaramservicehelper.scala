@@ -9,15 +9,36 @@ class Alaramservicehelper(alarmServiceFile: AlaramServiceFile) {
   def matchingalaram(num: Int) = {
     num match {
       case 1 =>
+        alarmServiceFile.setSeverity()
+        alarmServiceFile.readCurrentSeverity()
         alarmServiceFile.readStatus()
+      // alarmServiceFile.getAlaramHealth()
+      // alarmServiceFile.aggregatedSeverity()
+
       case 2 =>
         alarmServiceFile.readCurrentSeverity()
       case 3 =>
         alarmServiceFile.readMetadata()
+        alarmServiceFile.setSeverity1()
       case 4 =>
         alarmServiceFile.aggregatedSeverity()
-      case _ =>
-        println("nothing is matching reached end of case ")
+        alarmServiceFile.readCurrentSeverity()
+      case 5 =>
+        alarmServiceFile.subscribeAggregatedSeverityCallback()
+      case 6 =>
+        alarmServiceFile.getAlaramHealth()
+        alarmServiceFile.subscribeAggregatedSeverityActorRefence()
+        alarmServiceFile.readCurrentSeverity()
+      case 7 =>
+        println("subscribeAggregatedSeverityActorRefence aks")
+        alarmServiceFile.subscribeAggregatedSeverityActorRefence()
+        alarmServiceFile.getAlaramHealth()
+        alarmServiceFile.readCurrentSeverity()
+      case 8 =>
+        alarmServiceFile.subscribeAggregatedHealthCallbackfunction()
+        alarmServiceFile.readCurrentSeverity()
+//      case _ =>
+//        println("nothing is matching reached end of case ")
     }
   }
 
