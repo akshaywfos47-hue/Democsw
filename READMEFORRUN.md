@@ -2,7 +2,7 @@ start csw services before running any component
 
 * csw-services start 
 
-set interface name i choole lo 
+set interface name ,i'm  setting it as  "lo" 
 
 * export INTERFACE_NAME=lo
 
@@ -14,3 +14,6 @@ to start democsw project run this command
 
 * sbt "csw-sampledeploy/runMain csw.sampledeploy.SampleContainerCmdApp --local ./src/main/resources/SampleContainer1.conf"
 
+to start democsw demo code of configservive 
+
+* sbt "csw-sampledeploy/runMain csw.sampledeploy.SampleContainerCmdApp --local ./src/main/resources/SampleContainerConfigService.conf"

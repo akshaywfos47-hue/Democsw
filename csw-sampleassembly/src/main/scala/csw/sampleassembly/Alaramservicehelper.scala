@@ -37,8 +37,8 @@ class Alaramservicehelper(alarmServiceFile: AlaramServiceFile) {
       case 8 =>
         alarmServiceFile.subscribeAggregatedHealthCallbackfunction()
         alarmServiceFile.readCurrentSeverity()
-//      case _ =>
-//        println("nothing is matching reached end of case ")
+      case _ =>
+        println("nothing is matching reached end of case ")
     }
   }
 

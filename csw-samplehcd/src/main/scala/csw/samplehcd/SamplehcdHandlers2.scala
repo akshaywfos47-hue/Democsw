@@ -32,6 +32,8 @@ class SamplehcdHandlers2(ctx: ActorContext[TopLevelActorMessage], cswCtx: CswCon
 
   override def initialize(): Unit = {
     log.info(" initializing hcdhandlers2 ..............hcdhandler 2")
+    val paramsMethods = new ParamsMethods()
+    paramsMethods.printvalues()
     singleEvent(componentInfo)
     publishEventStream() // publishing event stream
     startEventGenerator() // i commented this because it is from eventgenerator ,when it starts we not able to stop so i commented it later will i try to resolve

@@ -10,6 +10,7 @@ libraryDependencies += "com.github.tmtsoftware.csw" %% "csw-alarm-client" % "6.0
 
 
 
+
 lazy val `sample-root` = project
   .in(file("."))
   .aggregate(aggregatedProjects: _*)
@@ -17,7 +18,10 @@ lazy val `sample-root` = project
 // assembly module
 lazy val `csw-sampleassembly` = project
   .settings(
-    libraryDependencies ++= Dependencies.Sampleassembly
+    libraryDependencies ++= Dependencies.Sampleassembly,
+    libraryDependencies ++= Seq(
+      "com.github.tmtsoftware.csw" %% "csw-aas-installed" % CSW.Version
+    )
   )
 
 // hcd module
