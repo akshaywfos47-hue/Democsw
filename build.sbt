@@ -7,6 +7,9 @@ lazy val aggregatedProjects: Seq[ProjectReference] = Seq(
 libraryDependencies += "com.github.tmtsoftware.csw" %% "csw-command" % "6.0.0"
 
 libraryDependencies += "com.github.tmtsoftware.csw" %% "csw-alarm-client" % "6.0.0"
+libraryDependencies ++= Seq(
+  "org.apache.poi" % "poi-ooxml" % "5.2.5"
+)
 
 
 

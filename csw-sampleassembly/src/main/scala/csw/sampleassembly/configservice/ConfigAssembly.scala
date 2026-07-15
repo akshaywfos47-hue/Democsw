@@ -26,11 +26,11 @@ class ConfigAssembly(ctx: ActorContext[TopLevelActorMessage], cswCtx: CswContext
     log.info("--------------config service handler file ")
 
     scala.concurrent.Future {
-      configService.checkFileExists()
-      configService.printMetaDataWithStatus()
-      configService.listAllFiles()
-      configService.readBgrxConfig()
-      // configService.creatingConfFile()
+//      configService.checkFileExists()
+//      configService.printMetaDataWithStatus()
+//      configService.listAllFiles()
+//      configService.readLookupTable()
+      configService.createRgripConfig()
     }
 
   }

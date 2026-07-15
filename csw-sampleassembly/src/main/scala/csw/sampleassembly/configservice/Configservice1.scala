@@ -11,10 +11,17 @@ import cps.compat.FutureAsync.*
 import csw.aas.installed.InstalledAppAuthAdapterFactory
 import csw.aas.installed.scaladsl.FileAuthStore
 import csw.aas.installed.api.InstalledAppAuthAdapter
+import org.apache.pekko.stream.Materializer
 
 import java.nio.file.Paths
 import scala.concurrent.{ExecutionContextExecutor, Future}
 import scala.concurrent.ExecutionContext.Implicits.global
+import org.apache.poi.xssf.usermodel.XSSFWorkbook
+
+import scala.jdk.CollectionConverters.*
+import java.io.FileInputStream
+import java.nio.file.Path
+import org.apache.pekko.stream.Materializer // Ensure this is imported
 
 // class file
 class Configservice1(
@@ -25,19 +32,29 @@ class Configservice1(
 ) {
 
   // this creates a file and stores a token in that file
-  val authStore = new FileAuthStore(Paths.get("/tmp/admin-auth"))
+  // authentication token stored in - " ~/.csw/config-cli/auth/ "
+  val authStore = {
+    new FileAuthStore(
+      Paths.get(System.getProperty("user.home"), ".csw", "config-cli", "auth")
+    )
+  }
 
   // adapter is used to get authenticatin toke
   val adapter: InstalledAppAuthAdapter =
     InstalledAppAuthAdapterFactory.make(locationService, authStore)
 
   // login using adapter no need to enter password
-  // adapter.login()
+  // adapter.login()  // this will gives error .
+  // not recomended to use this method here
+
 
   // getting token
   val tokenFactory: TokenFactory = new TokenFactory {
-    override def getToken: String =
-      adapter.getAccessToken().map(_.value).getOrElse("")
+    override def getToken: String = {
+      val token = adapter.getAccessToken()
+      log.info(s"Access token ======= = $token")
+      token.map(_.value).getOrElse("")
+    }
   }
 
 //  // token factory
@@ -57,15 +74,63 @@ class Configservice1(
   val adminApi: ConfigService =
     ConfigClientFactory.adminApi(actorSystem, locationService, tokenFactory)
 
+  private val lookupTablePath: Path =
+    Paths.get("/democsw/sampleassembly/RGRIP_Lookup_Table_Angles.xlsx")
+
+  def readLookupTable(): Unit = {
+
+    // Provide both the ActorSystem and the Materializer for Pekko Streams
+    given ActorSystem[?] = actorSystem
+    given Materializer   = Materializer(actorSystem)
+
+    async {
+      val maybeConfigData = await(clientApi.getActive(lookupTablePath))
+
+      maybeConfigData match {
+        case Some(configData) =>
+          val tempFile = Paths.get("/tmp/RGRIP_Lookup_Table_Angles.xlsx")
+
+          // This will now compile successfully with the Materializer in scope
+          await(configData.toPath(tempFile))
+
+          log.info(s"Lookup table downloaded to: $tempFile")
+
+          val workbook = new XSSFWorkbook(new FileInputStream(tempFile.toFile))
+          val sheet    = workbook.getSheetAt(0)
+
+          log.info("===== Lookup Table =====")
+
+          for (row <- sheet.iterator().asScala) {
+            val rowData = row
+              .iterator()
+              .asScala
+              .map(_.toString)
+              .mkString(" | ")
+            log.info(rowData)
+          }
+
+          workbook.close()
+
+        case None =>
+          log.info("Lookup table not found in Configuration Service.")
+      }
+
+    }.onComplete {
+      case Success(_) =>
+        log.info("Lookup &&&&&&&&&&&&&&&  table read successfully.")
+      case Failure(ex) =>
+        log.error(s"Failed to read lookup table: ${ex.getMessage}")
+    }
+  }
+
   // example async usage
   def checkFileExists(): Unit = {
     log.info("checking bgrx.conf file exist or not ")
-    val filePath = Paths.get("/wfos/bgrx/assembly/bgrx.conf")
+    adminApi.getActive(lookupTablePath)
 
-    
     async {
       val exists: Boolean =
-        await(clientApi.exists(filePath))
+        await(clientApi.exists(lookupTablePath))
 
       log.info(s"  ======= File exists = $exists")
     }.onComplete {
@@ -117,46 +182,45 @@ class Configservice1(
     }
   }
 
-  def creatingConfFile(): Unit = {
-    val configString =
-      """
-      {
-        name: lgsTromboneHCD
-        type: Hcd
-        connectionType: [pekko]
-        running:yes
-      }
-      """
+  def createRgripConfig(): Unit = {
 
-    val config1: ConfigData = ConfigData.fromString(configString)
-    async {
-      val id1: ConfigId =
-        await(adminApi.create(Paths.get("/hcd/trombone/overnight.conf"), config1, annex = false, "review done"))
-    }.onComplete {
-      case Success(_) =>
-        log.info("config file createdwith id1 using string ")
-      case Failure(ex) =>
-        log.info(s"failed to create confif file using string exception is ${ex}")
+    adapter.getAccessToken() match {
+      case Some(token) =>
+        log.info(s"token token ------------Token length  = ${token.value.length}")
 
+      case None =>
+        log.error("No token found")
     }
-  }
 
-  import java.nio.file.Paths
+    log.info("rgrip configuration creating started ===============")
 
-  def readBgrxConfig(): Unit = {
-    val filePath = Paths.get("/wfos/bgrx/assembly/bgrx.conf")
+    val localFile =
+      Paths.get("csw-sampleassembly/src/main/resources/RGRIP_Settings.conf")
 
-    clientApi.getActive(filePath).onComplete {
-      case Success(Some(configData)) =>
-        configData.toStringF(actorSystem).foreach { configString =>
-          log.info(s"Configuration : \n$configString")
-        }
+    val configData =
+      ConfigData.fromPath(localFile)
 
-      case Success(None) =>
-        log.info("Configuration file not found.")
+    async {
+
+      val configId =
+        await(
+          adminApi.create(
+            Paths.get("/democsw/sampleassembly/RGRIP_Settings.conf"),
+            configData,
+            annex = false,
+            "Initial RGRIP settings"
+          )
+        )
+
+      log.info(s"Rgrip Configuration created with id: ${configId.id}")
+
+    }.onComplete {
+
+      case Success(_) =>
+        log.info("RGRIP_Settings.conf uploaded successfully.")
 
       case Failure(ex) =>
-        log.error(s"Failed to read configuration: ${ex.getMessage}")
+        log.error(s"Failed to upload configuration: ${ex.getMessage}")
     }
   }
 
